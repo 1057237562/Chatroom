@@ -1,0 +1,71 @@
+# OneBot 12 Chatroom Configuration
+# =================================
+# This file contains all configuration settings for the chatroom application.
+# You can override sensitive values using environment variables.
+
+# Server Configuration
+server:
+  # Host address to bind to
+  host: "0.0.0.0"
+  # Port to listen on
+  port: 8000
+  # Enable debug mode (adds verbose logging)
+  debug: false
+
+# OneBot 12 API Configuration
+onebot:
+  # OneBot API version (should be "12")
+  api_version: "12"
+  # Bot ID (unique identifier for the bot)
+  bot_id: "10001"
+  # Bot nickname (display name)
+  bot_nickname: "ChatBot"
+  # API secret for authentication (leave empty for no authentication)
+  secret: ""
+
+# LLM (OpenAI Compatible) Configuration
+llm:
+  # Base URL of the OpenAI compatible API endpoint
+  # Example: http://localhost:8080/v1 or https://api.openai.com/v1
+  base_url: "http://localhost:8080/v1"
+  # API key for authentication
+  # You can also set this via environment variable: LLM_API_KEY
+  api_key: "your-api-key-here"
+  # Default model to use for chat completions
+  # Example: "gpt-3.5-turbo", "llama-2-7b", etc.
+  model: "default-model"
+  # Temperature for response generation (0.0 - 2.0)
+  # Higher values = more random, lower values = more deterministic
+  temperature: 0.7
+  # Maximum number of tokens in the response
+  max_tokens: 2048
+  # System prompt that defines the bot's behavior
+  system_prompt: "You are a helpful assistant in a chatroom. Respond to messages in a friendly and concise manner. Keep your responses appropriate for a public chat environment."
+
+# Chatroom Configuration
+chatroom:
+  # Maximum number of concurrent users
+  max_users: 100
+  # Number of messages to keep in history per user
+  message_history: 50
+  # Enable image upload functionality
+  image_upload_enabled: true
+  # Maximum image size in megabytes
+  image_max_size_mb: 5
+
+# Environment Variable Overrides
+# -----------------------------
+# You can override configuration values using environment variables:
+# - SERVER_HOST
+# - SERVER_PORT
+# - ONEBOT_BOT_ID
+# - ONEBOT_BOT_NICKNAME
+# - ONEBOT_SECRET
+# - LLM_BASE_URL
+# - LLM_API_KEY
+# - LLM_MODEL
+# - LLM_TEMPERATURE
+# - LLM_MAX_TOKENS
+# - CHATROOM_MAX_USERS
+# - CHATROOM_IMAGE_UPLOAD_ENABLED
+# - CHATROOM_IMAGE_MAX_SIZE_MB
