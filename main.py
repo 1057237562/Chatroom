@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from command import CommandFactory, CommandContext
 from command.factory import register_builtin_commands
 from db import init_db, save_message
-from utils import AIAgent, AgentConfig, AgentMessage, AgentCommand
+from utils import AIAgent, AgentConfig, AgentMessage, AgentCommand, OneBotWebSocketServer
 from voice_chat import VoiceChatManager
 
 load_dotenv()
@@ -36,10 +36,13 @@ ai_agent: AIAgent | None = None
 AGENT_NAME = "AI"
 ai_enabled = True  # Will be set based on OpenAI API key availability
 
+# OneBot instance
+onebot_server: OneBotWebSocketServer | None = None
+
 # Initialize database on startup
 async def startup_event():
-    """Initialize database and AI agent on application startup."""
-    global ai_agent, ai_enabled
+    """Initialize database, AI agent, and OneBot server on application startup."""
+    global ai_agent, ai_enabled, onebot_server
     try:
         await init_db()
         logger.info("Database initialized successfully")
@@ -72,6 +75,33 @@ async def startup_event():
             except Exception as e:
                 logger.error(f"Failed to initialize AI Agent: {e}")
                 ai_enabled = False
+        
+        # Initialize OneBot server
+        try:
+            onebot_app_id = int(os.getenv("ONEBOT_APP_ID", "10001"))
+            onebot_token = os.getenv("ONEBOT_TOKEN", "")
+            onebot_http_port = int(os.getenv("ONEBOT_HTTP_PORT", "8080"))
+            onebot_https_port = int(os.getenv("ONEBOT_HTTPS_PORT", "8443"))
+            onebot_enable_http = os.getenv("ONEBOT_ENABLE_HTTP", "true").lower() == "true"
+            onebot_enable_https = os.getenv("ONEBOT_ENABLE_HTTPS", "true").lower() == "true"
+            
+            onebot_server = OneBotWebSocketServer(
+                app_id=onebot_app_id,
+                token=onebot_token,
+                http_port=onebot_http_port,
+                https_port=onebot_https_port,
+                enable_http=onebot_enable_http,
+                enable_https=onebot_enable_https
+            )
+            
+            # Register broadcast handler to forward chatroom messages to bots
+            onebot_server.on_broadcast(_forward_message_to_bots)
+            
+            await onebot_server.start()
+            logger.info(f"OneBot server initialized (app_id: {onebot_app_id})")
+        except Exception as e:
+            logger.error(f"Failed to initialize OneBot server: {e}")
+            onebot_server = None
     except Exception as e:
         logger.error(f"Failed to initialize database: {e}")
 
@@ -286,6 +316,136 @@ async def get_online_users():
             "error": str(e),
             "users": [],
             "count": 0
+        }
+
+@app.get("/api/onebot/bots")
+async def get_registered_bots():
+    """
+    Get list of registered OneBot bots.
+    
+    Returns:
+        {
+            "success": true,
+            "bots": [...],
+            "count": number
+        }
+    """
+    try:
+        global onebot_server
+        
+        if not onebot_server:
+            return {
+                "success": False,
+                "error": "OneBot server not initialized",
+                "bots": [],
+                "count": 0
+            }
+        
+        bots = onebot_server.api_manager.list_bots()
+        return {
+            "success": True,
+            "bots": [bot.to_dict() for bot in bots],
+            "count": len(bots)
+        }
+    except Exception as e:
+        logger.error(f"Error retrieving bots list: {e}")
+        return {
+            "success": False,
+            "error": str(e),
+            "bots": [],
+            "count": 0
+        }
+
+@app.post("/api/onebot/bots")
+async def register_bot(data: dict):
+    """
+    Register a new OneBot bot.
+    
+    Request Body:
+        {
+            "app_id": int,
+            "token": str,
+            "username": str,
+            "nickname": str (optional),
+            "permissions": list (optional)
+        }
+    """
+    try:
+        global onebot_server
+        
+        if not onebot_server:
+            return {
+                "success": False,
+                "error": "OneBot server not initialized"
+            }
+        
+        required_fields = ["app_id", "token", "username"]
+        for field in required_fields:
+            if field not in data:
+                return {
+                    "success": False,
+                    "error": f"Missing required field: {field}"
+                }
+        
+        bot = onebot_server.api_manager.register_bot(
+            app_id=data["app_id"],
+            token=data["token"],
+            username=data["username"],
+            nickname=data.get("nickname"),
+            permissions=data.get("permissions"),
+            metadata=data.get("metadata", {})
+        )
+        
+        return {
+            "success": True,
+            "bot": bot.to_dict()
+        }
+    except ValueError as e:
+        return {
+            "success": False,
+            "error": str(e)
+        }
+    except Exception as e:
+        logger.error(f"Error registering bot: {e}")
+        return {
+            "success": False,
+            "error": str(e)
+        }
+
+@app.delete("/api/onebot/bots/{app_id}")
+async def unregister_bot(app_id: int):
+    """
+    Unregister a OneBot bot.
+    
+    Args:
+        app_id: App ID of bot to unregister
+    """
+    try:
+        global onebot_server
+        
+        if not onebot_server:
+            return {
+                "success": False,
+                "error": "OneBot server not initialized"
+            }
+        
+        success = onebot_server.api_manager.unregister_bot(app_id)
+        
+        if success:
+            return {
+                "success": True,
+                "message": f"Bot {app_id} unregistered"
+            }
+        else:
+            return {
+                "success": False,
+                "error": f"Bot {app_id} not found"
+            }
+    except Exception as e:
+        logger.error(f"Error unregistering bot: {e}")
+        return {
+            "success": False,
+            "error": str(e)
         }
 
 @app.post("/upload")
@@ -560,6 +720,41 @@ async def _send_ai_private_message(target_username: str, message: str):
     except Exception as e:
         logger.error(f"Error sending AI private message: {e}")
 
+
+async def _forward_message_to_bots(message_data: dict):
+    """
+    Forward chatroom message to all connected OneBot clients.
+    
+    Args:
+        message_data: Message data with username and content
+    """
+    global onebot_server
+    
+    if not onebot_server:
+        return
+    
+    try:
+        username = message_data.get("username", "")
+        content = message_data.get("content", "")
+        timestamp = message_data.get("timestamp", "")
+        message_type = message_data.get("message_type", "group")
+        
+        # Convert to OneBot message format
+        onebot_msg = onebot_server.mapper.chatroom_to_onebot_message(
+            username=username,
+            content=content,
+            timestamp=timestamp,
+            is_private=(message_type == "private")
+        )
+        
+        # Send to all connected bots
+        await onebot_server.send_broadcast_to_clients(onebot_msg.to_dict())
+        
+        logger.debug(f"Forwarded message to bots: {username}: {content[:50]}")
+    
+    except Exception as e:
+        logger.error(f"Error forwarding message to bots: {e}")
+
 if __name__ == "__main__":
     import threading
     import socket
@@ -585,17 +780,28 @@ if __name__ == "__main__":
             log_level="warning"
         )
     
+    async def shutdown_event():
+        """Shutdown OneBot server on application shutdown."""
+        global onebot_server
+        if onebot_server:
+            await onebot_server.stop()
+    
     asyncio.run(startup_event())
     
     http_thread = threading.Thread(target=run_http_redirect, daemon=True)
     http_thread.start()
     logger.info(f"HTTP redirect server started on port {HTTP_PORT} -> HTTPS port {HTTPS_PORT}")
     
-    uvicorn.run(
-        "main:app",
-        host="0.0.0.0",
-        port=HTTPS_PORT,
-        reload=True,
-        ssl_keyfile="key.pem",
-        ssl_certfile="cert.pem"
-    )
+    try:
+        uvicorn.run(
+            "main:app",
+            host="0.0.0.0",
+            port=HTTPS_PORT,
+            reload=True,
+            ssl_keyfile="key.pem",
+            ssl_certfile="cert.pem",
+            lifespan="on"
+        )
+    except KeyboardInterrupt:
+        asyncio.run(shutdown_event())
+        logger.info("Application shutdown complete")

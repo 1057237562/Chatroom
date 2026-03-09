@@ -1,0 +1,27 @@
+{
+  "onebot": {
+    "app_id": 10001,
+    "token": "your_onebot_token_here",
+    "http_port": 8080,
+    "https_port": 8443,
+    "enable_http": true,
+    "enable_https": true,
+    "heartbeat_interval": 30,
+    "max_reconnect_attempts": 5,
+    "reconnect_delay": 5
+  },
+  "authentication": {
+    "required": true,
+    "header_name": "X-OneBot-API-Key"
+  },
+  "chatroom_mapping": {
+    "agent_username": "AI",
+    "default_group_id": 10001,
+    "enable_private_messages": true
+  },
+  "logging": {
+    "level": "INFO",
+    "log_file": "logs/onebot.log",
+    "enable_access_log": true
+  }
+}

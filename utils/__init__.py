@@ -12,6 +12,9 @@ from utils.types import (
     ChatContext
 )
 from utils.agent import AIAgent
+from utils.onebot_server import OneBotWebSocketServer
+from utils.onebot_mapper import OneBotMessageMapper, OneBotMessage
+from utils.api_keys import APIKeyManager, BotConfig
 
 __all__ = [
     'AIAgent',
@@ -20,5 +23,10 @@ __all__ = [
     'AgentCommand',
     'AgentResponse',
     'UserInfo',
-    'ChatContext'
+    'ChatContext',
+    'OneBotWebSocketServer',
+    'OneBotMessageMapper',
+    'OneBotMessage',
+    'APIKeyManager',
+    'BotConfig'
 ]

@@ -5,3 +5,4 @@ aiosqlite
 openai>=1.0.0
 pydantic>=2.0.0
 python-dotenv
+websockets>=12.0

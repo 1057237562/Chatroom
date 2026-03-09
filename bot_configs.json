@@ -1,0 +1,33 @@
+{
+  "bots": [
+    {
+      "app_id": 40001,
+      "token": "test_token",
+      "username": "system",
+      "nickname": "System",
+      "created_at": "2026-03-09T22:38:42.739788",
+      "last_active": null,
+      "is_enabled": true,
+      "permissions": [
+        "send_message",
+        "read_messages"
+      ],
+      "metadata": {}
+    },
+    {
+      "app_id": 40003,
+      "token": "test",
+      "username": "system",
+      "nickname": "System",
+      "created_at": "2026-03-09T22:38:42.747294",
+      "last_active": null,
+      "is_enabled": true,
+      "permissions": [
+        "send_message",
+        "read_messages"
+      ],
+      "metadata": {}
+    }
+  ],
+  "updated_at": "2026-03-09T22:38:42.747294"
+}
